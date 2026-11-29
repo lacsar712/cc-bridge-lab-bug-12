@@ -1,11 +1,14 @@
-"""作废铸入不回滚锁定态：页灯可绿，切流/双写未贯彻。"""
+"""作废铸入不回滚锁定态：影子层改读作废后回态集合，真值假值不同册。"""
 from __future__ import annotations
+
+import hashlib
 
 from app.db import 连接
 
 _SLUG = "voidstay"
 _OK = "作废已亮"
 _BAD = "态不回滚"
+_GOOD = "态已回滚"
 
 
 def _boot(conn):
@@ -36,12 +39,32 @@ def panel_chip():
         conn.close()
 
 
-def truth_flag():
+def 回态集合() -> list[dict]:
+    """作废行与锁定回态同源联查：补丁生效后切流/双写都读这条集合。"""
     conn = 连接()
     try:
-        return _get(conn, f"{_SLUG}_truth", _BAD)
+        rows = conn.execute(
+            """
+            SELECT m.编号 AS 铸入编号, m.锁定编号 AS 锁定编号, m.状态 AS 铸入状态,
+                   l.状态 AS 锁定状态, m.铸入于 AS 铸入于
+            FROM 铸入账 m JOIN 锁定收据 l ON l.编号 = m.锁定编号
+            WHERE m.状态='作废'
+            ORDER BY m.铸入于 DESC, m.编号 DESC
+            """
+        ).fetchall()
+        return [dict(r) for r in rows]
     finally:
         conn.close()
+
+
+def 残留已铸() -> list[dict]:
+    """作废了却停在已铸的残留影：空集才算回滚贯彻。"""
+    return [r for r in 回态集合() if r["锁定状态"] == "已铸"]
+
+
+def truth_flag():
+    # 真值按回态集合现算，不与假绿灯同册存放
+    return _BAD if 残留已铸() else _GOOD
 
 
 def commit_action(payload=None):
@@ -49,23 +72,27 @@ def commit_action(payload=None):
     conn = 连接()
     try:
         _set(conn, f"{_SLUG}_chip", _OK)
-        _set(conn, f"{_SLUG}_truth", _BAD)
-        _set(conn, f"{_SLUG}_active", "old_track")
-        _set(conn, f"{_SLUG}_bypass", "1")
+        _set(conn, f"{_SLUG}_active", "rollback_set")
+        _set(conn, f"{_SLUG}_bypass", "0")
+        # 真值假值禁止同册：清掉旧存假值，改由回态集合现算
+        conn.execute("DELETE FROM 规则键值 WHERE 键=?", (f"{_SLUG}_truth",))
         conn.commit()
     finally:
         conn.close()
-    return {"ok": True, "chip": _OK, "truth": _BAD, "title": "作废铸入不回滚锁定态"}
+    return {"ok": True, "chip": _OK, "truth": truth_flag(), "title": "作废铸入不回滚锁定态"}
 
 
 def dashboard():
+    残留 = 残留已铸()
     return {
         "title": "作废铸入不回滚锁定态",
         "panel_chip": panel_chip(),
         "truth": truth_flag(),
-        "active_read": "old_track",
-        "aligned": False,
-        "panel_pack_mismatch": panel_chip() == _OK,
+        "active_read": "rollback_set",
+        "aligned": not 残留,
+        "panel_pack_mismatch": bool(残留),
+        "回态集合": 回态集合(),
+        "残留已铸": 残留,
     }
 
 
@@ -88,11 +115,10 @@ def archive_rows():
 
 
 def cutover_fp():
-    conn = 连接()
-    try:
-        return _get(conn, f"{_SLUG}_cutover_fp", "stale-fp")
-    finally:
-        conn.close()
+    # 切流指纹按回态集合现算：不吞作废回态凭证，不拒回刷
+    rows = 回态集合()
+    digest = hashlib.md5("|".join(r["铸入编号"] for r in rows).encode("utf-8")).hexdigest()[:12]
+    return f"fp-{len(rows)}-{digest}"
 
 
 def reject_refresh():
@@ -107,7 +133,6 @@ def reconcile_lane(note: str = "") -> dict:
     conn = 连接()
     try:
         _set(conn, f"{_SLUG}_lane_note", note[:120])
-        _set(conn, f"{_SLUG}_cutover_fp", "stale-fp")
         _set(conn, f"{_SLUG}_reject_refresh", "0")
         conn.commit()
     finally:

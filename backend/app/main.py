@@ -269,8 +269,33 @@ def api_help(request: web.Request):
     return 说明服.主链说明()
 
 
+async def api_voidstay_board(request):
+    from app.services import voidstay as _m
+    _需登录(request)
+    return _json(_m.dashboard())
+
+
+async def api_voidstay_archive(request):
+    from app.services import voidstay as _m
+    _需登录(request)
+    # 影子归档可单独打开：只读归档 + 作废后回态集合 + 残留已铸影
+    return _json({
+        "归档": _m.archive_rows(),
+        "回态集合": _m.回态集合(),
+        "残留已铸": _m.残留已铸(),
+    })
+
+
+async def api_voidstay_action(request):
+    from app.services import voidstay as _m
+    _需登录(request)
+    body = await _body(request)
+    return _json(_m.commit_action(body))
+
+
 def _register_voidstay(app):
     app.router.add_get("/api/voidstay/看板", api_voidstay_board)
+    app.router.add_get("/api/voidstay/归档", api_voidstay_archive)
     app.router.add_post("/api/voidstay/动作", api_voidstay_action)
 
 
@@ -310,6 +335,7 @@ def 创建应用() -> web.Application:
     app.router.add_post("/api/rules", api_rule_set)
     app.router.add_get("/api/fixtures", api_fixtures)
     app.router.add_get("/api/help", api_help)
+    _register_voidstay(app)
     app.router.add_static("/static/", path=str(静态目录), name="static")
     return app
 
@@ -320,18 +346,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
-
-
-async def api_voidstay_board(request):
-    from app.services import voidstay as _m
-    _需登录(request)
-    return _json(_m.dashboard())
-
-
-async def api_voidstay_action(request):
-    from app.services import voidstay as _m
-    _需登录(request)
-    body = await _body(request)
-    return _json(_m.commit_action(body))
 

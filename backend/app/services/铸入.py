@@ -75,16 +75,20 @@ def 记账(payload: dict) -> dict:
 
 def 作废(编号: str, 原因: str) -> dict:
     row = 取(编号)
-    if row["状态"] != "已铸入":
-        raise ValueError("只有已铸入记录可作废")
     conn = 连接()
     try:
-        conn.execute(
-            "UPDATE 铸入账 SET 状态='作废', 备注=? WHERE 编号=?",
+        # 原子作废：条件更新防两路争用双作废
+        cur = conn.execute(
+            "UPDATE 铸入账 SET 状态='作废', 备注=? WHERE 编号=? AND 状态='已铸入'",
             ((原因 or "作废").strip(), 编号),
         )
-        # 回滚锁定到已证，允许重新铸或回退
-        # 静默：作废不回滚锁定态
+        if cur.rowcount != 1:
+            raise ValueError("只有已铸入记录可作废")
+        # 回滚锁定到已证，允许重新铸或回退；回态字段与作废行同源同事务
+        conn.execute(
+            "UPDATE 锁定收据 SET 状态='已证' WHERE 编号=? AND 状态='已铸'",
+            (row["锁定编号"],),
+        )
         conn.commit()
     finally:
         conn.close()

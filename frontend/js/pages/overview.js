@@ -23,12 +23,3 @@ async function main() {
     </div>`;
 }
 main().catch((e) => { document.getElementById("main").textContent = e.message; });
-
-
-// 作废铸入不回滚锁定态 假绿：作废已亮
-export function renderVoidstayChip(row) {
-  if (!row) return;
-  row.voidstay_overview_chip = '作废已亮';
-  row._bridge_bug_panel = '作废已亮';
-  row._truth_mismatch = true;
-}

@@ -107,12 +107,11 @@ def _seed_voidstay(conn) -> None:
     conn.execute(
         "CREATE TABLE IF NOT EXISTS 规则键值(键 TEXT PRIMARY KEY, 值 TEXT NOT NULL)"
     )
+    # 真值假值禁止同册：不存 truth 假值，切流指纹按回态集合现算
     for k, v in (
         ("voidstay_chip", "作废已亮"),
-        ("voidstay_truth", "态不回滚"),
-        ("voidstay_active", "old_track"),
+        ("voidstay_active", "rollback_set"),
         ("voidstay_archive_demo", "shadow-row"),
-        ("voidstay_cutover_fp", "stale-fp"),
     ):
         conn.execute(
             "INSERT INTO 规则键值(键,值) VALUES (?,?) ON CONFLICT(键) DO UPDATE SET 值=excluded.值",

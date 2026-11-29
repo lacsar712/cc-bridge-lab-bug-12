@@ -12,4 +12,5 @@ def audit_summary():
         "cutover": cut.board(),
         "dual": dual.dual_board(),
         "half": core.half_fix_display(),
+        "回态集合": core.回态集合(),
     }

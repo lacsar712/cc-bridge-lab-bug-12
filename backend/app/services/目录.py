@@ -38,7 +38,7 @@ def 状态色() -> dict:
 
 # _bbug_12_voidstay
 def _voidstay_shadow_read() -> str:
-    """读轨仍走旧集合，页灯可绿。"""
+    """读轨改读作废后回态集合，与假绿灯分册。"""
     from app.db import 连接
     conn = 连接()
     try:
@@ -46,9 +46,9 @@ def _voidstay_shadow_read() -> str:
             "SELECT 值 FROM 规则键值 WHERE 键=? LIMIT 1",
             ("voidstay_active",),
         ).fetchone()
-        return row[0] if row else "old_track"
+        return row[0] if row else "rollback_set"
     except Exception:
-        return "old_track"
+        return "rollback_set"
     finally:
         conn.close()
 
@@ -57,4 +57,4 @@ def _voidstay_half_gate(payload: dict | None = None) -> dict:
     payload = payload or {}
     from app.services import voidstay as _core
     _core.commit_action(payload)
-    return {"half": True, "shadow": "old_track", "panel": _core.panel_chip()}
+    return {"half": True, "shadow": _voidstay_shadow_read(), "panel": _core.panel_chip()}
