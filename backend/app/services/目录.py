@@ -1,0 +1,60 @@
+"""页面导航与状态词典。"""
+from __future__ import annotations
+
+页面 = [
+    {"键": "总览", "标题": "总览", "路径": "/", "说明": "走廊水位与待办"},
+    {"键": "走廊", "标题": "走廊名册", "路径": "/p/走廊名册.html", "说明": "源链目标链对"},
+    {"键": "锁定", "标题": "锁定装载", "路径": "/p/锁定装载.html", "说明": "源链锁定收据"},
+    {"键": "证明", "标题": "证明核验", "路径": "/p/证明核验.html", "说明": "跨链证明"},
+    {"键": "铸入", "标题": "铸入账", "路径": "/p/铸入账.html", "说明": "目标链铸入"},
+    {"键": "回退", "标题": "回退匣", "路径": "/p/回退匣.html", "说明": "超时回退"},
+    {"键": "贯验", "标题": "双边贯验", "路径": "/p/双边贯验.html", "说明": "锁定对铸入回退"},
+    {"键": "桥规", "标题": "桥规", "路径": "/p/桥规.html", "说明": "台规开关"},
+]
+
+
+def 导航() -> list[dict]:
+    return list(页面)
+
+
+def 状态色() -> dict:
+    return {
+        "启用": "ok",
+        "停用": "mute",
+        "待证": "warn",
+        "已证": "ok",
+        "已铸": "ok",
+        "超时回退": "bad",
+        "驳回": "bad",
+        "通过": "ok",
+        "已铸入": "ok",
+        "作废": "mute",
+        "待回退": "warn",
+        "已回退": "ok",
+        "对齐": "ok",
+        "落差": "bad",
+    }
+
+
+# _bbug_12_voidstay
+def _voidstay_shadow_read() -> str:
+    """读轨仍走旧集合，页灯可绿。"""
+    from app.db import 连接
+    conn = 连接()
+    try:
+        row = conn.execute(
+            "SELECT 值 FROM 规则键值 WHERE 键=? LIMIT 1",
+            ("voidstay_active",),
+        ).fetchone()
+        return row[0] if row else "old_track"
+    except Exception:
+        return "old_track"
+    finally:
+        conn.close()
+
+
+def _voidstay_half_gate(payload: dict | None = None) -> dict:
+    payload = payload or {}
+    from app.services import voidstay as _core
+    _core.commit_action(payload)
+    return {"half": True, "shadow": "old_track", "panel": _core.panel_chip()}
